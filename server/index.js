@@ -43,18 +43,25 @@ process.on('uncaughtException', (err) => {
   console.error('Uncaught Exception:', err);
 });
 
-// Database Connection
+// Start server immediately so Render health check passes
 const PORT = process.env.PORT || 5000;
+const server = app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
+
+// Database Connection with graceful retry
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/smart-kirana';
 
-mongoose.connect(MONGODB_URI)
-  .then(() => {
+const connectDB = async () => {
+  try {
+    await mongoose.connect(MONGODB_URI);
     console.log('Connected to MongoDB');
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
-    });
-  })
-  .catch(err => {
-    console.error('Database connection error:', err);
-  });
+  } catch (err) {
+    console.error('Database connection error:', err.message || err);
+    console.log('Retrying MongoDB connection in 5 seconds...');
+    setTimeout(connectDB, 5000);
+  }
+};
+
+connectDB();
 
